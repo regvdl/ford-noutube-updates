@@ -1,0 +1,8 @@
+{
+  "comment": "Only these GitHub sources are ever built. Add a source here only after reviewing it.",
+  "sources": [
+    { "name": "NouTube release", "repo": "nonbili/NouTube", "kind": "latest-release" },
+    { "name": "NouTube main", "repo": "nonbili/NouTube", "kind": "branch", "ref": "main" }
+  ],
+  "liveTestVideos": ["dQw4w9WgXcQ", "jNQXAC9IVRw"]
+}
