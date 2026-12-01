@@ -32,7 +32,8 @@ jobs:
       - run: npm ci
 
       - name: Install Chrome for H.264 playback
-        run: npx playwright install chrome
+        # Chrome itself installs even when Playwright's optional ffmpeg is unsupported on the runner OS.
+        run: npx playwright install chrome || google-chrome --version
 
       - name: Build, test and pick the best NouTube
         id: update
