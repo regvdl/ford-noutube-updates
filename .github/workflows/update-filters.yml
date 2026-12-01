@@ -1,0 +1,52 @@
+name: Update YouTube filters
+
+# Every 6 hours: compile the newest uBlock Origin uAssets YouTube rules, test them with the car
+# app's filter engine and publish rules/ford-youtube-rules.json when the filtering changed.
+# A failed run means uAssets changed in a way that needs review; the car keeps its last good rules.
+on:
+  schedule:
+    - cron: '23 */6 * * *'
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'scripts/**'
+      - 'engine/**'
+      - '.github/workflows/update-filters.yml'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: youtube-filters
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Compile the newest uAssets YouTube rules
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: node scripts/compile-uassets.mjs --latest out
+
+      - name: Test them with the car app's filter engine
+        run: node --test scripts/rules.test.mjs
+
+      - name: Publish when the filtering changed
+        run: |
+          node scripts/publish-rules.mjs
+          if [ -n "$(git status --porcelain rules)" ]; then
+            git config user.name 'github-actions[bot]'
+            git config user.email '41898579+github-actions[bot]@users.noreply.github.com'
+            git add rules
+            git commit -m "Filters from uAssets $(node -p "require('./out/ford-youtube-rules.json').revision.slice(0, 8)")"
+            git push
+          fi
