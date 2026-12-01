@@ -50,3 +50,19 @@ jobs:
             git commit -m "Filters from uAssets $(node -p "require('./out/ford-youtube-rules.json').revision.slice(0, 8)")"
             git push
           fi
+
+  # GitHub disables scheduled workflows after 60 days without repository activity. Re-enabling
+  # them through the API resets that timer without commits; each workflow renews both.
+  keepalive:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    steps:
+      - name: Keep the scheduled workflows enabled
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          for wf in update.yml update-filters.yml; do
+            gh api -X PUT "repos/${{ github.repository }}/actions/workflows/$wf/enable"
+          done
