@@ -1,0 +1,53 @@
+name: Update NouTube
+
+on:
+  schedule:
+    - cron: '17 */6 * * *'
+  workflow_dispatch:
+    inputs:
+      force:
+        description: 'Publish even if the current build is still the best'
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: noutube-update
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      - name: Install Chrome for H.264 playback
+        run: npx playwright install chrome
+
+      - name: Build, test and pick the best NouTube
+        id: update
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          NOUTUBE_SIGNING_KEY: ${{ secrets.NOUTUBE_SIGNING_KEY }}
+        run: node scripts/update.mjs ${{ inputs.force && '--force' || '' }}
+
+      - name: Publish release
+        if: steps.update.outputs.publish == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: >
+          gh release create "${{ steps.update.outputs.tag }}"
+          out/noutube-main.js out/noutube-manifest.json
+          --title "NouTube ${{ steps.update.outputs.tag }}"
+          --notes-file out/notes.md
+          --latest
