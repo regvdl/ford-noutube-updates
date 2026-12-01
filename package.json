@@ -1,0 +1,17 @@
+{
+  "name": "ford-noutube-updates",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "update": "node scripts/update.mjs",
+    "compile:uassets": "node scripts/compile-uassets.mjs",
+    "test:uassets": "node --test scripts/uassets.test.mjs"
+  },
+  "dependencies": {
+    "es-toolkit": "1.44.0",
+    "esbuild": "0.25.0",
+    "fflate": "0.8.3",
+    "jsdom": "26.1.0",
+    "playwright": "1.52.0"
+  }
+}
