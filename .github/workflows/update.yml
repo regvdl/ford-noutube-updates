@@ -53,8 +53,8 @@ jobs:
           --notes-file out/notes.md
           --latest
 
-  # GitHub disables scheduled workflows after 60 days without repository activity. Re-enabling
-  # them through the API resets that timer without commits; each workflow renews both.
+  # Re-enables both scheduled workflows. The commit that resets GitHub's 60-day inactivity
+  # timer is written by the keepalive job in update-filters.yml.
   keepalive:
     runs-on: ubuntu-latest
     timeout-minutes: 5
