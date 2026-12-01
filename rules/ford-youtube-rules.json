@@ -1,0 +1,49 @@
+{
+  "schema": 2,
+  "revision": "7a9958a557923711d824c603dc4d7e70cf1720be",
+  "date": "2026-12-01T09:57:27Z",
+  "prune": [
+    "adPlacements",
+    "adSlots",
+    "entries.[-].command.reelWatchEndpoint.adClientParams.isAd",
+    "important",
+    "playerAds",
+    "playerResponse.adPlacements",
+    "playerResponse.adSlots",
+    "playerResponse.playerAds"
+  ],
+  "fetchPrune": [
+    {
+      "paths": [
+        "entries.[-].command.reelWatchEndpoint.adClientParams.isAd",
+        "reelWatchSequenceResponse.entries.[-].command.reelWatchEndpoint.adClientParams.isAd"
+      ],
+      "url": {
+        "regex": false,
+        "source": "/reel_watch_sequence?"
+      }
+    },
+    {
+      "paths": [
+        "endpoint.watchEndpoint.unserializedPrefetchData.playerResponse.adPlacements",
+        "endpoint.watchEndpoint.unserializedPrefetchData.playerResponse.adSlots",
+        "endpoint.watchEndpoint.unserializedPrefetchData.playerResponse.playerAds"
+      ],
+      "url": {
+        "regex": false,
+        "source": "/resolve_url?"
+      }
+    }
+  ],
+  "setUndefined": [
+    "playerResponse.adPlacements",
+    "ytInitialPlayerResponse.adPlacements",
+    "ytInitialPlayerResponse.adSlots",
+    "ytInitialPlayerResponse.playerAds"
+  ],
+  "watchKeys": [
+    "adPlacements",
+    "adSlots"
+  ],
+  "mobileSections": true
+}
