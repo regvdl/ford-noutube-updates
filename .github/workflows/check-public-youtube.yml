@@ -1,0 +1,86 @@
+name: Check public YouTube ad controls
+on:
+  workflow_dispatch:
+  push:
+    paths: [.github/workflows/check-public-youtube.yml]
+  schedule:
+    - cron: '43 3 * * 2'
+permissions: {}
+concurrency:
+  group: public-youtube-ad-controls
+  cancel-in-progress: false
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Record the current public uAssets revision
+        run: |
+          rev=$(git ls-remote --exit-code https://github.com/uBlockOrigin/uAssets.git refs/heads/master | cut -f1)
+          [[ "$rev" =~ ^[a-f0-9]{40}$ ]]
+          curl --fail --silent --show-error --max-time 30 "https://raw.githubusercontent.com/uBlockOrigin/uAssets/$rev/filters/filters.txt" -o "$RUNNER_TEMP/uassets-filters.txt"
+          printf 'uAssets revision: `%s`\n\n' "$rev" >> "$GITHUB_STEP_SUMMARY"
+          if grep -F 'm.youtube.com##+js(json-edit-fetch-response,' "$RUNNER_TEMP/uassets-filters.txt" > /dev/null; then
+            echo 'Public mobile response filter: present.' >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo 'Public mobile response filter: upstream changed; review required.' >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - name: Check whether unfiltered mobile YouTube actually serves ads
+        run: |
+          printf '%s\n' '{"private":true,"dependencies":{"playwright":"1.52.0"}}' > package.json
+          npm install --ignore-scripts --no-audit --no-fund
+          node --input-type=module <<'JS'
+          import { appendFileSync } from 'node:fs';
+          import { chromium } from 'playwright';
+          const videos = ['dQw4w9WgXcQ', 'jNQXAC9IVRw', 'kXYiU_JCYtU'];
+          const browser = await chromium.launch({ channel: 'chrome', args: ['--autoplay-policy=no-user-gesture-required'] });
+          const observations = [];
+          try {
+            for (const id of videos) {
+              const context = await browser.newContext({
+                ...{ viewport: { width: 768, height: 1024 }, isMobile: true, hasTouch: true },
+                locale: 'en-US',
+                userAgent: 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/133.0.0.0 Mobile Safari/537.36',
+              });
+              try {
+                const page = await context.newPage();
+                await page.goto('https://m.youtube.com/watch?v=' + id, { waitUntil: 'domcontentloaded', timeout: 25000 });
+                let ads = false, usable = false, started = false, blocked = false;
+                const deadline = Date.now() + 55000;
+                while (Date.now() < deadline) {
+                  const state = await page.evaluate(({ id, started }) => {
+                    const player = document.getElementById('movie_player');
+                    const text = document.body?.innerText || '';
+                    const blocked = /sign in to confirm|not a bot|unusual traffic/i.test(text) || location.hostname.startsWith('consent.');
+                    const ready = typeof player?.playVideo === 'function';
+                    const ad = Boolean(player?.matches('.ad-showing,.ad-interrupting'));
+                    if (ready && !blocked && !started) { player.mute?.(); player.playVideo(); }
+                    const usable = !ad && player?.getVideoData?.()?.video_id === id && player?.getCurrentTime?.() >= 10;
+                    return { blocked, ready, ad, usable };
+                  }, { id, started });
+                  started ||= state.ready;
+                  ads ||= state.ad;
+                  usable ||= state.usable;
+                  blocked ||= state.blocked;
+                  if (blocked || usable) break;
+                  await page.waitForTimeout(300);
+                }
+                observations.push({ id, ads, usable, blocked, result: blocked ? 'blocked' : usable ? 'played' : 'timed out' });
+              } catch (error) {
+                console.warn(id + ': ' + error.message.split('\n')[0]);
+                observations.push({ id, ads: false, usable: false, blocked: true, result: 'browser or navigation error' });
+              } finally {
+                await context.close();
+              }
+            }
+          } finally {
+            await browser.close();
+          }
+          console.log(JSON.stringify(observations, null, 2));
+          const controls = observations.filter(row => row.ads && row.usable && !row.blocked).length;
+          const conclusion = controls >= 2
+            ? 'Ad-bearing controls available; a candidate comparison is still required.'
+            : 'INCONCLUSIVE: not enough playable controls with observed ads.';
+          const rows = observations.map(row => '| ' + row.id + ' | ' + row.result + ' | ' + (row.ads ? 'yes' : 'no') + ' |');
+          appendFileSync(process.env.GITHUB_STEP_SUMMARY, ['','## Unfiltered YouTube controls', '', conclusion, '', '| Video | Playback | Ad observed |', '| --- | --- | --- |', ...rows, '', 'This probe does not test the Android app or publish releases.', ''].join('\n'));
+          JS
