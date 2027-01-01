@@ -14,6 +14,7 @@
    - **smoke** ([`scripts/smoke-test.mjs`](scripts/smoke-test.mjs)) е задължителен и работи офлайн:
      скриптът стартира без грешки, `window.NouTube` е наличен, а подаден player response с
      `adPlacements`/`adSlots`/`playerAds` излиза без реклами и с непокътнат клип;
+     `ResizeObserver` е заместен в jsdom, който няма реално изчисляване на оформлението.
    - **live** ([`scripts/live-test.mjs`](scripts/live-test.mjs)) е информативен: сравнителен тест
      в m.youtube.com с Chrome на поне два клипа с реални контролни реклами. YouTube обикновено
      не показва реклами на сървърите на GitHub, затова там резултатът е „inconclusive“.

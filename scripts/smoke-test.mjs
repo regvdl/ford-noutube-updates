@@ -36,6 +36,12 @@ export async function smokeTest(bundle) {
         value: { type: 'landscape-primary', angle: 0, addEventListener() {}, removeEventListener() {} },
       })
     }
+    // jsdom has no layout engine, so resize notifications cannot be simulated here.
+    window.ResizeObserver = class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    }
     window.fetch = () => new Promise(() => {})
     window.eval(HOST_GLOBALS)
     window.eval(bundle)
